@@ -1,0 +1,22 @@
+/* All the current site needs from Tailwind: its reset. /v1 and /v2 load the full index.css themselves. */
+@import 'tailwindcss/lib/css/preflight.css';
+
+:root {
+  color-scheme: dark;
+}
+* {
+  margin: 0;
+  padding: 0;
+}
+html,
+body {
+  background: #17203a;
+  color: #fafafa;
+}
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+html {
+  scrollbar-color: #5b72a3 #17203a;
+}

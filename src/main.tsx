@@ -1,12 +1,20 @@
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, startTransition, Suspense, useState, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import './index.css';
+import './base.css';
+import PortfolioV3 from './components/v3/PortfolioV3';
 
-// Each version loads on its own, so visitors only download the one they open.
-const App = lazy(() => import('./App'));
-const PortfolioV2 = lazy(() => import('./components/v2/PortfolioV2'));
-const PortfolioV3 = lazy(() => import('./components/v3/PortfolioV3'));
+// The current site is in the main file. The earlier versions bring their own styles and fonts when opened.
+const earlier = <T,>(load: () => Promise<T>) => {
+  const fonts = document.createElement('link');
+  fonts.rel = 'stylesheet';
+  fonts.href =
+    'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@500;600;700&display=swap';
+  document.head.append(fonts);
+  return Promise.all([load(), import('./index.css')]).then(([m]) => m);
+};
+const App = lazy(() => earlier(() => import('./App')));
+const PortfolioV2 = lazy(() => earlier(() => import('./components/v2/PortfolioV2')));
 
 // Force browser tab title when on V1
 const TAB_TITLE = 'YASIR DEVELOPER PORTFOLIO';
@@ -60,12 +68,17 @@ const RootRouter: React.FC = () => {
   return window.location.pathname.startsWith('/v2') ? <PortfolioV2 /> : <PortfolioV3 />;
 };
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ErrorBoundary name="RootLevel">
-      <Suspense fallback={null}>
-        <RootRouter />
-      </Suspense>
-    </ErrorBoundary>
-  </React.StrictMode>
+const root = ReactDOM.createRoot(document.getElementById('root')!);
+// The first screen is already on the page (index.html), so React may build the rest in small steps
+// and the entrance carries on from where it was.
+startTransition(() =>
+  root.render(
+    <React.StrictMode>
+      <ErrorBoundary name="RootLevel">
+        <Suspense fallback={null}>
+          <RootRouter />
+        </Suspense>
+      </ErrorBoundary>
+    </React.StrictMode>
+  )
 );

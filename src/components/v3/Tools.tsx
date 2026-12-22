@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { useMotionValueEvent, useScroll } from 'framer-motion';
+import { useMotionValueEvent } from 'framer-motion';
 import { all, mid, otherTools, tools, type OpenWork } from './content';
 import { toBox } from './helixLayout';
+import { PINNED, useProgress } from './progress';
 
 const used = tools.map((name) => ({ name, works: all.filter((w) => w.stack.includes(name)) }));
 
@@ -9,7 +10,7 @@ const used = tools.map((name) => ({ name, works: all.filter((w) => w.stack.inclu
 export const Tools: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, onOpen }) => {
   const ref = useRef<HTMLElement>(null);
   const [on, setOn] = useState(0);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const scrollYProgress = useProgress(ref, PINNED);
   useMotionValueEvent(scrollYProgress, 'change', (v) => {
     if (!still && v > 0 && v < 1) setOn(Math.min(used.length - 1, Math.floor(v * used.length)));
   });

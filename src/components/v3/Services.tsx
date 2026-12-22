@@ -1,9 +1,10 @@
 import React, { useRef } from 'react';
-import { motion, useMotionValue, useMotionValueEvent, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion';
+import { motion, useMotionValue, useMotionValueEvent, useSpring, useTransform, type MotionValue } from 'framer-motion';
 import { Btn } from './Btn';
 import { all, services, type OpenWork } from './content';
 import { toBox } from './helixLayout';
 import { useScrub } from './motion';
+import { ENTERING, useProgress } from './progress';
 
 type Live = MotionValue<number>;
 
@@ -103,7 +104,7 @@ const Phone: React.FC<{ p: Live; h: Live; i: number }> = ({ p, h, i }) => {
   );
 };
 const Phones: React.FC<{ p: Live; h: Live }> = ({ p, h }) => (
-  <div className="pic-phones" role="img" aria-label="This website shown on three phones">
+  <div className="pic-phones" role="img" aria-label="FlightOne on three phones">
     {[0, 1, 2].map((i) => (
       <Phone key={i} p={p} h={h} i={i} />
     ))}
@@ -186,7 +187,7 @@ const Card: React.FC<{ s: (typeof services)[number]; i: number; stack: Live; sti
 
 export const Services: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, onOpen }) => {
   const cards = useRef<HTMLDivElement>(null);
-  const { scrollYProgress: stack } = useScroll({ target: cards, offset: ['start end', 'end end'] });
+  const stack = useProgress(cards, ENTERING);
   // the headline waits in place, then sinks back as the first card comes over it
   const sink = useScrub(stack, [0, 0.16], [1, 0.8]);
   const fade = useScrub(stack, [0.05, 0.16], [1, 0]);

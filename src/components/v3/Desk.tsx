@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion';
+import { motion, useInView, useMotionValue, useSpring, useTransform, type MotionValue } from 'framer-motion';
 import { Btn } from './Btn';
 import { all, type OpenWork } from './content';
 import { toBox } from './helixLayout';
 import { useScrub } from './motion';
+import { PINNED, useProgress } from './progress';
 
 const PHOTO = { w: 1672, h: 941 };
 /** Corners of the third monitor's screen in photo pixels: top left, top right, bottom right, bottom left. */
@@ -85,7 +86,8 @@ export const Desk: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, on
   const [seen, setSeen] = useState<number[]>([]); // pictures are only fetched once asked for
   const lean = useSpring(0, { stiffness: 60, damping: 17 });
   const [g, setG] = useState(() => measure(window.innerWidth, window.innerHeight));
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const scrollYProgress = useProgress(ref, PINNED);
+  const near = useInView(ref, { once: true, margin: '250% 0px' }); // the pictures wait until the visitor is close;
   const end = useMotionValue(1);
   const p = still ? end : scrollYProgress;
 
@@ -141,15 +143,13 @@ export const Desk: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, on
       <div ref={stage} className="desk-stage">
         <motion.img
           className="desk-room"
-          src="/work/desk.webp"
+          src={near ? '/work/desk.webp' : undefined}
           alt="A developer seen from behind at a white desk with four monitors"
           decoding="async"
           style={{ width: g.w, height: g.h, transform: room }}
         />
         <motion.div ref={monitor} className="desk-screen" style={{ width: g.sw, height: g.sh, transform: screen }}>
-          {SCENES.map((s, i) => (
-            <Scene key={s[0]} p={p} i={i} />
-          ))}
+          {near && SCENES.map((s, i) => <Scene key={s[0]} p={p} i={i} />)}
           {PICKS.map(({ id, src }, i) => src && seen.includes(i) && <img key={id} className={i === pick ? 'is-on' : ''} src={src} alt="" />)}
         </motion.div>
         <motion.div className="desk-shade" style={{ opacity: shade }} />

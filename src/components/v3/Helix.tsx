@@ -1,229 +1,269 @@
-import React, { Suspense, useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
+import React, { useEffect, useRef } from 'react';
 import type { MotionValue } from 'framer-motion';
-import * as THREE from 'three';
-import { featured } from './content';
+import { featured, mid } from './content';
+import { pairs, program } from './gl';
 import { FOV, helixLayout, RADIUS, WIDTH } from './helixLayout';
 
 const STEP = 1.26; // radians between neighbours
 const DROP = 1.95; // vertical distance between neighbours
+const COLS = 40;
 
 const vertexShader = /* glsl */ `
-  uniform float uHover, uSpeed;
-  uniform vec2 uPoint;
-  varying vec2 vUv;
-  varying float vDist;
+  layout(location = 0) in vec2 aUv;
+  uniform float uHover, uSpeed, uHeight, uAngle, uLift;
+  uniform vec2 uPoint, uLens;
+  uniform vec3 uShift;
+  uniform mat3 uTilt;
+  out vec2 vUv;
+  out float vDist;
   void main() {
-    vUv = uv;
-    vec3 p = position;
-    float d = distance(uv, uPoint);
-    p += normalize(vec3(position.x, 0.0, position.z)) * exp(-d * d * 7.0) * uHover * 0.32;
-    p.y += sin(uv.x * 3.14159) * uSpeed * 0.35;
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    vDist = -mv.z;
-    gl_Position = projectionMatrix * mv;
+    vUv = aUv;
+    float a = (aUv.x - 0.5) * ${(WIDTH / RADIUS).toFixed(4)};
+    vec3 p = vec3(sin(a) * ${RADIUS.toFixed(2)}, (aUv.y - 0.5) * uHeight, cos(a) * ${RADIUS.toFixed(2)});
+    float d = distance(aUv, uPoint);
+    p += vec3(sin(a), 0.0, cos(a)) * exp(-d * d * 7.0) * uHover * 0.32;
+    p.y += sin(aUv.x * 3.14159) * uSpeed * 0.35 + uLift;
+    float c = cos(uAngle), s = sin(uAngle);
+    p = uTilt * vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x) + uShift;
+    vDist = -p.z;
+    // near 0.1, far 60
+    gl_Position = vec4(p.xy * uLens, -1.00334 * p.z - 0.20033, -p.z);
   }
 `;
 const fragmentShader = /* glsl */ `
   uniform sampler2D uMap;
-  uniform float uHover, uSpeed, uTime, uNear, uFar, uRatio;
+  uniform float uHover, uSpeed, uTime, uNear, uFar, uRatio, uShow;
   uniform vec2 uPoint;
-  varying vec2 vUv;
-  varying float vDist;
+  in vec2 vUv;
+  in float vDist;
+  out vec4 color;
   void main() {
     vec2 away = (vUv - uPoint) * vec2(uRatio, 1.0);
     float d = length(away);
     float wave = sin(d * 34.0 - uTime * 5.0) * exp(-d * 5.0) * uHover;
     vec2 uv = vUv - normalize(away + 0.0001) * wave * 0.006;
+    uv.y = 1.0 - uv.y;
     float split = uSpeed * 0.012 + wave * 0.003;
-    vec3 c = vec3(
-      texture2D(uMap, uv + vec2(split, 0.0)).r,
-      texture2D(uMap, uv).g,
-      texture2D(uMap, uv - vec2(split, 0.0)).b
-    );
+    vec3 c = vec3(texture(uMap, uv + vec2(split, 0.0)).r, texture(uMap, uv).g, texture(uMap, uv - vec2(split, 0.0)).b);
     c += wave * 0.05;
-    if (!gl_FrontFacing) c *= 0.3;
-    gl_FragColor = vec4(c, 1.0 - smoothstep(uNear, uFar, vDist));
-    #include <colorspace_fragment>
+    if (!gl_FrontFacing) c *= 0.58;
+    float a = (1.0 - smoothstep(uNear, uFar, vDist)) * uShow;
+    color = vec4(clamp(c, 0.0, 1.0) * a, a);
   }
 `;
 
-/** A plane wrapped around the helix axis, so every board is truly curved. */
-function curvedBoard(ratio: number) {
-  const g = new THREE.PlaneGeometry(WIDTH, WIDTH / ratio, 40, 1);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const a = pos.getX(i) / RADIUS;
-    pos.setX(i, Math.sin(a) * RADIUS);
-    pos.setZ(i, Math.cos(a) * RADIUS);
-  }
-  g.computeBoundingSphere();
-  return g;
-}
+const damp = (from: number, to: number, speed: number, dt: number) => to + (from - to) * Math.exp(-speed * dt);
 
-interface SceneProps {
+interface Props {
   progress: MotionValue<number>;
+  active: boolean;
   onOpen: (i: number) => void;
 }
 
-const Boards: React.FC<SceneProps & { speed: React.MutableRefObject<number>; distance: number }> = ({
-  progress,
-  onOpen,
-  speed,
-  distance,
-}) => {
-  const textures = useTexture(featured.map((w) => w.image));
-  const { gl, scene, camera } = useThree();
-  const hovered = useRef(-1);
-  const geometries = useMemo(() => featured.map((w) => curvedBoard(w.ratio)), []);
-  const materials = useMemo(
-    () =>
-      featured.map(
-        (w, i) =>
-          new THREE.ShaderMaterial({
-            vertexShader,
-            fragmentShader,
-            transparent: true,
-            side: THREE.DoubleSide,
-            uniforms: {
-              uMap: { value: textures[i] },
-              uRatio: { value: w.ratio },
-              uPoint: { value: new THREE.Vector2(0.5, 0.5) },
-              uHover: { value: 0 },
-              uSpeed: { value: 0 },
-              uTime: { value: 0 },
-              uNear: { value: 0 },
-              uFar: { value: 1 },
-            },
-          }),
-      ),
-    [textures],
-  );
+/** Seven curved boards on a turning helix. Draws only while something on it is moving. */
+const Helix: React.FC<Props> = ({ progress, active, onOpen }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const run = useRef({ active, wake: () => {} });
+  const open = useRef(onOpen);
+  open.current = onOpen;
 
   useEffect(() => {
-    textures.forEach((t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
-      t.needsUpdate = true;
-    });
-    // hand the pictures to the graphics card one at a time, ahead of the first frame
-    let i = 0;
-    let id = 0;
-    const next = () => {
-      if (i < textures.length) gl.initTexture(textures[i++]);
-      else gl.compile(scene, camera);
-      if (i <= textures.length && !done) id = window.setTimeout(next, 90);
-      if (i === textures.length) done = true;
+    run.current.active = active;
+    run.current.wake();
+  }, [active]);
+
+  useEffect(() => {
+    const cv = ref.current!;
+    const gl = cv.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL 2 is not available'); // the page then lists the projects instead
+
+    let at: ReturnType<typeof program>['at'];
+    let maps: (WebGLTexture | null)[] = [];
+    let gone = false;
+    let round = 0;
+    const show = featured.map(() => 0);
+    const hover = featured.map(() => 0);
+    const point = featured.map(() => [0.5, 0.5]);
+    let hovered = -1;
+    let layout = helixLayout(1);
+    let aspect = 1;
+    let [px, py, rx, ry, lean, last, time, raf, before] = [0, 0, 0, 0, 0, progress.get(), 0, 0, 0];
+    let tilt = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const tan = Math.tan((FOV * Math.PI) / 360);
+
+    /** Pictures are fetched and decoded off the main thread and handed over one at a time. */
+    const load = async () => {
+      const mine = ++round;
+      const small = cv.clientWidth * Math.min(devicePixelRatio, 1.5) < 900;
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+      for (let i = 0; i < featured.length; i++) {
+        try {
+          const file = await fetch(small ? mid(featured[i].image) : featured[i].image);
+          const pic = await createImageBitmap(await file.blob());
+          if (gone || mine !== round) return pic.close();
+          const t = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+          pic.close();
+          maps[i] = t;
+          wake();
+        } catch {
+          // a picture that fails to load leaves its place empty; the captions still work
+        }
+      }
     };
-    let done = false;
-    id = window.setTimeout(next, 90);
-    return () => clearTimeout(id);
-  }, [textures, gl, scene, camera]);
-  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
-  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
 
-  const setHover = (i: number) => {
-    hovered.current = i;
-    document.body.style.cursor = i < 0 ? '' : 'pointer';
-    if (i < 0) delete document.body.dataset.cursor;
-    else document.body.dataset.cursor = 'Open';
-  };
-  useEffect(() => () => setHover(-1), []);
+    const init = () => {
+      const made = program(gl, vertexShader, fragmentShader);
+      at = made.at;
+      gl.useProgram(made.p);
+      const strip = new Float32Array((COLS + 1) * 4);
+      for (let i = 0; i <= COLS; i++) strip.set([i / COLS, 1, i / COLS, 0], i * 4);
+      pairs(gl, strip);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      maps = featured.map(() => null);
+      show.fill(0);
+      load();
+    };
 
-  useFrame(({ clock }, dt) => {
-    const front = Math.round(progress.get());
-    if (hovered.current >= 0 && hovered.current !== front) setHover(-1);
-    materials.forEach((m, i) => {
-      const u = m.uniforms;
-      u.uHover.value = THREE.MathUtils.damp(u.uHover.value, hovered.current === i ? 1 : 0, 5, dt);
-      u.uSpeed.value = speed.current;
-      u.uTime.value = clock.elapsedTime;
-      u.uNear.value = distance + 0.5;
-      u.uFar.value = distance + RADIUS * 1.7;
+    const draw = (now: number) => {
+      raf = 0;
+      if (!run.current.active || gl.isContextLost()) return;
+      const dt = Math.min(0.05, before ? (now - before) / 1000 : 0.016);
+      before = now;
+      time += dt;
+      const p = progress.get();
+      const front = Math.round(p);
+      if (hovered >= 0 && hovered !== front) setHover(-1);
+      const speed = (p - last) / dt;
+      last = p;
+      lean = damp(lean, Math.min(0.2, Math.max(-0.2, speed * 0.07)), 5, dt);
+      rx = damp(rx, -py * 0.04, 4, dt);
+      ry = damp(ry, px * 0.06, 4, dt);
+      const rz = (layout.wide ? 0.07 : 0.05) + lean;
+      const [a, b, c, d, e, f] = [Math.cos(rx), Math.sin(rx), Math.cos(ry), Math.sin(ry), Math.cos(rz), Math.sin(rz)];
+      // Rx * Ry * Rz, row by row
+      tilt = [c * e, -c * f, d, a * f + b * e * d, a * e - b * f * d, -b * c, b * f - a * e * d, b * e + a * f * d, a * c];
+
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix3fv(at('uTilt'), true, tilt);
+      gl.uniform3f(at('uShift'), layout.x, layout.y, -RADIUS - layout.distance);
+      gl.uniform2f(at('uLens'), 1 / (tan * aspect), 1 / tan);
+      gl.uniform1f(at('uSpeed'), lean);
+      gl.uniform1f(at('uTime'), time);
+      gl.uniform1f(at('uNear'), layout.distance + 0.5);
+      gl.uniform1f(at('uFar'), layout.distance + RADIUS * 1.7);
+      let busy = Math.abs(lean) > 0.0005 || Math.abs(rx + py * 0.04) + Math.abs(ry - px * 0.06) > 0.0004;
+      featured
+        .map((_, i) => i)
+        .filter((i) => maps[i] && Math.abs(i - p) < 3)
+        .sort((i, j) => Math.cos((i - p) * STEP) - Math.cos((j - p) * STEP)) // far ones first
+        .forEach((i) => {
+          const on = hovered === i ? 1 : 0;
+          hover[i] = damp(hover[i], on, 5, dt);
+          show[i] = damp(show[i], 1, 7, dt);
+          if (hover[i] > 0.002 || show[i] < 0.995) busy = true;
+          gl.bindTexture(gl.TEXTURE_2D, maps[i]);
+          gl.uniform1f(at('uHover'), hover[i]);
+          gl.uniform1f(at('uShow'), show[i]);
+          gl.uniform1f(at('uRatio'), featured[i].ratio);
+          gl.uniform1f(at('uHeight'), WIDTH / featured[i].ratio);
+          gl.uniform1f(at('uAngle'), (i - p) * STEP);
+          gl.uniform1f(at('uLift'), (p - i) * DROP);
+          gl.uniform2f(at('uPoint'), point[i][0], point[i][1]);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, (COLS + 1) * 2);
+        });
+      if (busy) raf = requestAnimationFrame(draw);
+      else before = 0;
+    };
+    const wake = () => {
+      if (!raf && !gone) raf = requestAnimationFrame(draw);
+    };
+    run.current.wake = wake;
+
+    const setHover = (i: number) => {
+      hovered = i;
+      cv.style.cursor = i < 0 ? '' : 'pointer';
+      if (i < 0) delete cv.dataset.cursor;
+      else cv.dataset.cursor = 'Open';
+      wake();
+    };
+
+    /** Where on the front board a point of the canvas lands, or null. */
+    const hit = (e: MouseEvent): [number, number] | null => {
+      const r = cv.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const y = 1 - ((e.clientY - r.top) / r.height) * 2;
+      const back = (v: number[]) => [0, 1, 2].map((k) => tilt[k] * v[0] + tilt[3 + k] * v[1] + tilt[6 + k] * v[2]);
+      const o = back([-layout.x, -layout.y, RADIUS + layout.distance]);
+      const d = back([x * tan * aspect, y * tan, -1]);
+      const [a, b, c] = [d[0] ** 2 + d[2] ** 2, o[0] * d[0] + o[2] * d[2], o[0] ** 2 + o[2] ** 2 - RADIUS ** 2];
+      const q = b * b - a * c;
+      if (q < 0) return null;
+      const t = (-b - Math.sqrt(q)) / a;
+      const p = progress.get();
+      const i = Math.round(p);
+      const u = ((Math.atan2(o[0] + t * d[0], o[2] + t * d[2]) - (i - p) * STEP) * RADIUS) / WIDTH + 0.5;
+      const v = ((o[1] + t * d[1] - (p - i) * DROP) * featured[i].ratio) / WIDTH + 0.5;
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [u, v] : null;
+    };
+    const move = (e: PointerEvent) => {
+      const r = cv.getBoundingClientRect();
+      px = ((e.clientX - r.left) / r.width) * 2 - 1;
+      py = 1 - ((e.clientY - r.top) / r.height) * 2;
+      const on = hit(e);
+      const i = Math.round(progress.get());
+      if (on) point[i] = point[i].map((v, k) => v + (on[k] - v) * 0.35);
+      if ((on ? i : -1) !== hovered) setHover(on ? i : -1);
+      wake();
+    };
+    const leave = () => setHover(-1);
+    const click = (e: MouseEvent) => hit(e) && open.current(Math.round(progress.get()));
+    const lost = (e: Event) => e.preventDefault();
+
+    init();
+    const ro = new ResizeObserver(() => {
+      const dpr = Math.min(devicePixelRatio, 1.5);
+      const [w, h] = [cv.clientWidth, cv.clientHeight];
+      if (!w || !h) return;
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      gl.viewport(0, 0, cv.width, cv.height);
+      aspect = w / h;
+      layout = helixLayout(aspect);
+      cancelAnimationFrame(raf);
+      draw(performance.now()); // at once: resizing has just cleared the canvas
     });
-  });
+    ro.observe(cv);
+    const off = progress.on('change', wake);
+    cv.addEventListener('pointermove', move, { passive: true });
+    cv.addEventListener('pointerleave', leave);
+    cv.addEventListener('click', click);
+    cv.addEventListener('webglcontextlost', lost);
+    cv.addEventListener('webglcontextrestored', init);
+    return () => {
+      gone = true;
+      off();
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+      cv.removeEventListener('pointermove', move);
+      cv.removeEventListener('pointerleave', leave);
+      cv.removeEventListener('click', click);
+      cv.removeEventListener('webglcontextlost', lost);
+      cv.removeEventListener('webglcontextrestored', init);
+      maps.forEach((t) => gl.deleteTexture(t));
+    };
+  }, [progress]);
 
-  return (
-    <>
-      {featured.map((w, i) => (
-        <mesh
-          key={w.id}
-          geometry={geometries[i]}
-          material={materials[i]}
-          position={[0, -i * DROP, 0]}
-          rotation={[0, i * STEP, 0]}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (Math.round(progress.get()) === i) onOpen(i);
-          }}
-          onPointerMove={(e) => {
-            e.stopPropagation();
-            if (Math.round(progress.get()) !== i) return;
-            if (e.uv) (materials[i].uniforms.uPoint.value as THREE.Vector2).lerp(e.uv, 0.35);
-            if (hovered.current !== i) setHover(i);
-          }}
-          onPointerOut={() => setHover(-1)}
-        />
-      ))}
-    </>
-  );
+  return <canvas ref={ref} aria-hidden="true" />;
 };
-
-const Rig: React.FC<SceneProps> = (props) => {
-  const tilt = useRef<THREE.Group>(null);
-  const spin = useRef<THREE.Group>(null);
-  const { size, camera } = useThree();
-  const last = useRef(props.progress.get());
-  const lean = useRef(0);
-
-  const { wide, distance, x, y } = helixLayout(size.width / size.height);
-
-  useEffect(() => {
-    camera.position.set(0, 0, RADIUS + distance);
-  }, [camera, distance]);
-
-  useFrame(({ pointer }, dt) => {
-    if (!tilt.current || !spin.current) return;
-    const p = props.progress.get();
-    const speed = (p - last.current) / Math.max(dt, 0.001);
-    last.current = p;
-    lean.current = THREE.MathUtils.damp(lean.current, THREE.MathUtils.clamp(speed * 0.07, -0.2, 0.2), 5, dt);
-
-    spin.current.rotation.y = -p * STEP;
-    spin.current.position.y = p * DROP;
-    tilt.current.rotation.z = (wide ? 0.07 : 0.05) + lean.current;
-    tilt.current.rotation.x = THREE.MathUtils.damp(tilt.current.rotation.x, -pointer.y * 0.04, 4, dt);
-    tilt.current.rotation.y = THREE.MathUtils.damp(tilt.current.rotation.y, pointer.x * 0.06, 4, dt);
-  });
-
-  return (
-    <group position={[x, y, 0]}>
-      <group ref={tilt}>
-        <group ref={spin}>
-          <Boards {...props} speed={lean} distance={distance} />
-        </group>
-      </group>
-    </group>
-  );
-};
-
-const Helix: React.FC<SceneProps & { active: boolean }> = ({
-  progress,
-  active,
-  onOpen,
-}) => (
-  <Canvas
-    dpr={[1, 1.5]}
-    frameloop={active ? 'always' : 'never'}
-    camera={{ fov: FOV, near: 0.1, far: 60 }}
-    gl={{ antialias: true, alpha: true }}
-    aria-hidden="true"
-  >
-    <Suspense fallback={null}>
-      <Rig progress={progress} onOpen={onOpen} />
-    </Suspense>
-  </Canvas>
-);
 
 export default Helix;

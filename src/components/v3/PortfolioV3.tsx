@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import {
   motion,
@@ -6,7 +6,6 @@ import {
   useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
-  useScroll,
   useTransform,
   type MotionStyle,
   type MotionValue,
@@ -20,19 +19,19 @@ import { Desk } from './Desk';
 import { Tools } from './Tools';
 import { frontBoard, toBox } from './helixLayout';
 import { Journey } from './Journey';
+import Helix from './Helix';
 import { Nav } from './Nav';
 import { Services } from './Services';
 import { all, featured, mid, more, statement, type OpenWork, type Work } from './content';
 import { CursorLabel, LiveLetters, ScrubText, usePointer, useScrub } from './motion';
+import { PINNED, useProgress } from './progress';
 import './v3.css';
-
-const Helix = lazy(() => import('./Helix'));
 
 /* ---------- Hero ---------- */
 
 const Hero: React.FC<{ still: boolean }> = ({ still }) => {
   const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const p = useProgress(ref, PINNED);
   const pointer = usePointer(still);
   const backDrift = useTransform(pointer.x, (v) => v * 16);
   const frontDrift = useTransform(pointer.x, (v) => v * -26);
@@ -63,7 +62,7 @@ const Hero: React.FC<{ still: boolean }> = ({ still }) => {
         </motion.div>
         <motion.div className="hero-figure" style={still ? undefined : ({ scale, x, '--sink': sink } as MotionStyle)}>
           <motion.div className="hero-person" style={{ x: figureX, y: figureY }}>
-            <img src="/work/yasir.webp" alt="Yasir Khokhar in a navy suit" width={870} height={1316} />
+            <img src="/work/yasir.webp" alt="Yasir Khokhar in a navy suit" {...{ fetchpriority: 'high' }} width={870} height={1316} />
           </motion.div>
         </motion.div>
         <motion.div className="hero-name hero-front" aria-hidden="true" style={still ? undefined : { y: frontY, opacity: nameFade }}>
@@ -119,15 +118,21 @@ const WorkList: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => (
 
 const WorkReel: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const scrollYProgress = useProgress(ref, PINNED);
   const progress = useTransform(scrollYProgress, dwell);
   const room = useScrub(progress, featured.map((_, i) => i), featured.map((w) => w.room!));
   const [active, setActive] = useState(0);
-  // loaded while the visitor is still reading the hero, so nothing stalls once they scroll
+  // once the first screen is complete, while the visitor is still reading it
   const [near, setNear] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setNear(true), 900);
-    return () => clearTimeout(t);
+    let t = 0;
+    const soon = () => (t = window.setTimeout(() => setNear(true), 500));
+    if (document.readyState === 'complete') soon();
+    else window.addEventListener('load', soon, { once: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('load', soon);
+    };
   }, []);
   const visible = useInView(ref);
   useMotionValueEvent(progress, 'change', (v) => setActive(Math.round(v)));
@@ -142,13 +147,9 @@ const WorkReel: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
 
   return (
     <div ref={ref} className="reel" style={{ height: `${featured.length * 95}svh` }}>
-      <motion.div className="reel-stage" style={{ '--room': room } as MotionStyle}>
+      <motion.div className="reel-stage" style={{ backgroundColor: room }}>
         <div ref={canvas} className="reel-canvas">
-          {near && (
-            <Suspense fallback={null}>
-              <Helix progress={progress} active={visible} onOpen={open} />
-            </Suspense>
-          )}
+          {near && <Helix progress={progress} active={visible} onOpen={open} />}
         </div>
         <div className="reel-captions">
           {featured.map((w, i) => (
@@ -216,7 +217,7 @@ const Panel: React.FC<{
 const Index: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, onOpen }) => {
   const ref = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(0);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'start 25%'] });
+  const scrollYProgress = useProgress(ref, (t, _, vh) => [t - vh, t - vh * 0.25]);
   const rest = useMotionValue(1);
   return (
     <section className="index mist">
@@ -250,6 +251,18 @@ export const PortfolioV3: React.FC = () => {
   const close = useCallback(() => setOpened(null), []);
   const work = opened?.work;
   const lenis = useRef<Lenis | null>(null);
+
+  useLayoutEffect(() => {
+    // how long the entrance has been playing in the markup that came with the page
+    const since = (window as { heroSince?: number }).heroSince;
+    if (since) document.documentElement.style.setProperty('--seen', `${(performance.now() - since) / 1000}s`);
+    document.getElementById('root')!.style.minHeight = '';
+    // a link straight to a section: the section only exists from now on
+    if (window.scrollY < 2 && /^#[a-z]+$/.test(window.location.hash)) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    const leave = () => sessionStorage.setItem('v3-height', String(document.documentElement.scrollHeight));
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;

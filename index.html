@@ -13,13 +13,43 @@
     <meta property="og:image" content="https://yasir-portfolio-web.vercel.app/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#17203a" />
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/work/yasir.webp" as="image" type="image/webp" fetchpriority="high" />
   </head>
-  <body class="bg-[#17203a] text-[#fafafa]">
-    <div id="root"></div>
+  <body>
+    <div id="root">
+      <!-- The first screen, so it shows before the script arrives. React puts the same markup in its place; keep it in step with Hero and Nav. -->
+      <div class="v3">
+        <header class="nav">
+          <a class="nav-name" href="#home">Yasir Khokhar</a>
+          <nav><a href="#work"><span>Work</span></a><a href="#services"><span>Services</span></a><a href="#journey"><span>Journey</span></a><a href="#about"><span>About</span></a></nav>
+          <a class="btn btn-hot nav-cta" href="#contact"><span class="roll"><span data-label="Get in touch">Get in touch</span></span></a>
+          <button class="nav-menu">Menu</button>
+        </header>
+        <section class="hero">
+          <div class="hero-stage">
+            <div class="hero-light"></div>
+            <div class="hero-name hero-back" aria-hidden="true"><span class="drift"><span class="letters"><span class="letter"><span style="--i: 0">Y</span></span><span class="letter"><span style="--i: 1">A</span></span><span class="letter"><span style="--i: 2">S</span></span><span class="letter"><span style="--i: 3">I</span></span><span class="letter"><span style="--i: 4">R</span></span></span></span></div>
+            <div class="hero-figure"><div class="hero-person"><img src="/work/yasir.webp" alt="Yasir Khokhar in a navy suit" width="870" height="1316" fetchpriority="high" /></div></div>
+            <div class="hero-name hero-front" aria-hidden="true"><span class="drift"><span class="letters"><span class="letter"><span style="--i: 0">K</span></span><span class="letter"><span style="--i: 1">H</span></span><span class="letter"><span style="--i: 2">O</span></span><span class="letter"><span style="--i: 3">K</span></span><span class="letter"><span style="--i: 4">H</span></span><span class="letter"><span style="--i: 5">A</span></span><span class="letter"><span style="--i: 6">R</span></span></span></span></div>
+            <div class="hero-intro">
+              <p>Full-stack developer in Lahore. I build online stores, business software and 3D websites.</p>
+              <div><a class="btn btn-hot" href="#contact"><span class="roll"><span data-label="Get in touch">Get in touch</span></span></a><a class="btn btn-line" href="#work"><span class="roll"><span data-label="See the work">See the work</span></span></a></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <script>
+        if (/^\/v[12]/.test(location.pathname) || location.hash.startsWith('#/v1')) document.getElementById('root').replaceChildren();
+        else {
+          document.documentElement.classList.add('v3-page');
+          // on a reload, keep the page as tall as it was so the browser can return to the same place
+          const tall = sessionStorage.getItem('v3-height');
+          if (tall) document.getElementById('root').style.minHeight = tall + 'px';
+          requestAnimationFrame(() => (window.heroSince = performance.now()));
+        }
+      </script>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

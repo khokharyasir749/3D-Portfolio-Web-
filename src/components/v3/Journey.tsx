@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { motion, useMotionValueEvent, useScroll, useTransform, type MotionValue } from 'framer-motion';
+import { motion, useMotionValueEvent, useTransform, type MotionValue } from 'framer-motion';
 import { journey } from './content';
+import { PINNED, useProgress } from './progress';
 
 /** Distance between two years, in px of depth. */
 const GAP = 3000;
@@ -38,7 +39,7 @@ const Plane: React.FC<{ p: MotionValue<number>; at: number; x?: number; y?: numb
 
 const Tunnel: React.FC = () => {
   const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const p = useProgress(ref, PINNED);
   const [active, setActive] = useState(0);
   useMotionValueEvent(p, 'change', (v) =>
     setActive(Math.min(journey.length - 1, Math.max(0, Math.round((v * TRAVEL - LEAD * 0.4) / GAP)))),

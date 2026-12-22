@@ -1,60 +1,81 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useScroll } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Btn } from './Btn';
 import { links } from './content';
+import { pairs, program } from './gl';
 import { LiveLetters, useScrub } from './motion';
 import { navLinks } from './Nav';
+import { ENTERING, useProgress } from './progress';
 
-/** Rolling ground of points running to the horizon; the pointer lifts and lights it. */
+const DOTS = /* glsl */ `
+  layout(location = 0) in vec2 aAt; // across -1 to 1, row 0 to 1
+  uniform vec2 uSize, uMouse;
+  uniform float uTime, uDpr;
+  out vec4 vColor;
+  void main() {
+    float depth = 1.0 + pow(aAt.y, 1.45) * 4.4; // 1 at the front edge
+    float k = 1.0 / depth, gx = aAt.x * 2.2;
+    float wave = sin(gx * 2.4 + uTime * 0.6) * 0.5 + sin(depth * 2.1 - uTime * 0.8 + gx) * 0.5;
+    vec2 p = vec2(uSize.x * (0.5 + gx * 0.62 * k), uSize.y * (0.1 + 0.86 * k - wave * 0.09 * k));
+    float near = max(0.0, 1.0 - length((p - uMouse) * vec2(1.0, 1.6)) / 190.0);
+    p.y -= near * near * 54.0 * k;
+    float foot = clamp((uSize.y - p.y - 50.0) / 110.0, 0.16, 1.0); // quiet behind the footer line
+    float a = min(1.0, (0.1 + k * 0.85) * foot + near * 0.6);
+    vColor = vec4(mix(vec3(0.725, 0.784, 0.902), vec3(1.0, 0.353, 0.212), smoothstep(0.2, 0.34, near)), a);
+    gl_PointSize = (4.6 * k + 0.5 + near * 3.0) * uDpr + 1.0;
+    gl_Position = vec4(p / uSize * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+  }
+`;
+const DOT = /* glsl */ `
+  in vec4 vColor;
+  out vec4 color;
+  void main() {
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    color = vec4(vColor.rgb, 1.0) * vColor.a * (1.0 - smoothstep(0.6, 1.0, d));
+  }
+`;
+
+/** Rolling ground of points running to the horizon; the pointer lifts and lights it. Decoration, so no WebGL means no ground. */
 const Terrain: React.FC<{ still: boolean }> = ({ still }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current!;
-    const cx = cv.getContext('2d')!;
-    const dpr = Math.min(window.devicePixelRatio, 1.25);
-    let [w, h, raf, mx, my, on] = [0, 0, 0, -9999, -9999, false];
-    const dot = (color: string) => {
-      const d = document.createElement('canvas');
-      d.width = d.height = 16;
-      const c = d.getContext('2d')!;
-      c.fillStyle = color;
-      c.arc(8, 8, 8, 0, 6.283);
-      c.fill();
-      return d;
+    const gl = cv.getContext('webgl2', { antialias: false, alpha: true });
+    if (!gl) return;
+    let at: ReturnType<typeof program>['at'];
+    let [raf, count, mx, my, on] = [0, 0, -9999, -9999, false];
+    const init = () => {
+      const made = program(gl, DOTS, DOT);
+      at = made.at;
+      gl.useProgram(made.p);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      const cols = cv.clientWidth < 700 ? 48 : 100;
+      const grid: number[] = [];
+      for (let r = 25; r >= 0; r--) for (let c = 0; c < cols; c++) grid.push((c / (cols - 1)) * 2 - 1, r / 26);
+      pairs(gl, new Float32Array(grid));
+      count = grid.length / 2;
     };
-    const [cold, warm] = [dot('#b9c8e6'), dot('#ff5a36')];
     const draw = (t: number) => {
-      cx.clearRect(0, 0, w, h);
-      const cols = w < 700 ? 48 : 100;
-      for (let r = 0; r < 26; r++) {
-        const depth = 1 + (r / 26) ** 1.45 * 4.4; // 1 at the front edge
-        const k = 1 / depth;
-        for (let c = 0; c < cols; c++) {
-          const gx = (c / (cols - 1) - 0.5) * 4.4;
-          const X = w / 2 + gx * w * 0.62 * k;
-          if (X < -8 || X > w + 8) continue;
-          const wave = Math.sin(gx * 2.4 + t * 0.0006) * 0.5 + Math.sin(depth * 2.1 - t * 0.0008 + gx) * 0.5;
-          let Y = h * 0.1 + h * 0.86 * k - wave * h * 0.09 * k;
-          const near = Math.max(0, 1 - Math.hypot(X - mx, (Y - my) * 1.6) / 190);
-          Y -= near * near * 54 * k;
-          const foot = Math.min(1, Math.max(0.16, (h - Y - 50) / 110)); // quiet behind the footer line
-          cx.globalAlpha = Math.min(1, (0.1 + k * 0.85) * foot + near * 0.6);
-          const s = 4.6 * k + 0.5 + near * 3;
-          cx.drawImage(near > 0.28 ? warm : cold, X - s / 2, Y - s / 2, s, s);
-        }
-      }
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(at('uTime'), (t / 1000) % 10000);
+      gl.uniform2f(at('uMouse'), mx, my);
+      gl.drawArrays(gl.POINTS, 0, count);
     };
     const loop = (t: number) => {
       draw(t);
       raf = on && !still ? requestAnimationFrame(loop) : 0;
     };
+    init();
     const ro = new ResizeObserver(() => {
-      w = cv.clientWidth;
-      h = cv.clientHeight;
+      const dpr = Math.min(window.devicePixelRatio, 1.5);
+      const [w, h] = [cv.clientWidth, cv.clientHeight];
       cv.width = w * dpr;
       cv.height = h * dpr;
-      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw(0);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(at('uSize'), w, h);
+      gl.uniform1f(at('uDpr'), dpr);
+      draw(performance.now());
     });
     ro.observe(cv);
     const io = new IntersectionObserver(([x]) => {
@@ -93,7 +114,7 @@ const rows = [
 
 export const Contact: React.FC<{ still: boolean }> = ({ still }) => {
   const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start end', 'end end'] });
+  const p = useProgress(ref, ENTERING);
   const clipPath = useScrub(p, [0, 0.7], ['inset(0% 4% 0% 4% round 56px)', 'inset(0% 0% 0% 0% round 0px)']);
   const y = useScrub(p, [0, 1], [-80, 0]);
   // a transform, not font-stretch: re-cutting the letters every frame made this section stutter

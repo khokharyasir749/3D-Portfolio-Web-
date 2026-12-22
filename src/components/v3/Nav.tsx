@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
+import { motion, useMotionValueEvent } from 'framer-motion';
 import { Btn } from './Btn';
+import { pageY as scrollY } from './progress';
 
 export const navLinks = [
   ['Work', 'work'],
@@ -16,7 +17,6 @@ export const Nav: React.FC = () => {
   const [over, setOver] = useState('');
   const turn = useRef(0); // where the scroll last changed direction
   const down = useRef(false);
-  const { scrollY } = useScroll();
 
   useMotionValueEvent(scrollY, 'change', (y) => {
     const last = scrollY.getPrevious() ?? 0;

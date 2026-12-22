@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { motion, useScroll, useTransform, type MotionValue } from 'framer-motion';
+import { motion, useTransform, type MotionValue } from 'framer-motion';
 import { Btn } from './Btn';
 import { facts, links } from './content';
 import { usePointer, useScrub } from './motion';
+import { PINNED, useProgress } from './progress';
 
 const LEAD =
   'I am a full-stack developer. Most of what I build is for shops and businesses: catalogues, tills, stockrooms and the tools their staff use all day.';
@@ -61,7 +62,7 @@ const Rise: React.FC<{ p: MotionValue<number>; at: number; className?: string; c
 /** Opens as a full-screen portrait that shrinks into its frame while the text arrives beside it. */
 const Pinned: React.FC = () => {
   const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] });
+  const p = useProgress(ref, PINNED);
   const e = useTransform(p, (v) => {
     const t = Math.min(1, Math.max(0, v / 0.42));
     return t * t * (3 - 2 * t);
@@ -119,7 +120,7 @@ const Pinned: React.FC = () => {
 /** The same content in normal flow, for phones and for reduced motion. */
 const Flow: React.FC<{ still: boolean }> = ({ still }) => {
   const photo = useRef<HTMLDivElement>(null);
-  const { scrollYProgress: p } = useScroll({ target: photo, offset: ['start end', 'end 85%'] });
+  const p = useProgress(photo, (t, h, vh) => [t - vh, t + h - vh * 0.85]);
   const clipPath = useScrub(p, [0.15, 1], ['inset(62% 22% 0% 22% round 24px)', 'inset(22% 0% 0% 0% round 24px)']);
   const y = useScrub(p, [0.15, 1], ['34%', '0%']);
   return (
