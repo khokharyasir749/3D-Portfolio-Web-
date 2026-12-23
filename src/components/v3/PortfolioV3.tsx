@@ -22,15 +22,18 @@ import Helix from './Helix';
 import { Nav } from './Nav';
 import { Services } from './Services';
 import { all, featured, mid, statement, type OpenWork, type Work } from './content';
-import { CursorLabel, Cut, LiveLetters, ScrubText, useMagnets, usePointer, useScrub } from './motion';
-import { COVERED, HELD, PINNED, useProgress } from './progress';
+import { CursorLabel, Cut, LiveLetters, ScrubText, useMagnets, usePointer, useScrub, useSquared, useWide } from './motion';
+import { COVERED, HELD, useProgress } from './progress';
 import './v3.css';
 
 /* ---------- Hero ---------- */
 
 const Hero: React.FC<{ still: boolean }> = ({ still }) => {
   const ref = useRef<HTMLElement>(null);
-  const p = useProgress(ref, PINNED);
+  const p = useProgress(ref, HELD);
+  const covered = useProgress(ref, COVERED);
+  const sinkY = useTransform(covered, (v) => `${v * -16}%`);
+  const shade = useTransform(covered, (v) => v * 0.6);
   const pointer = usePointer(still);
   const backDrift = useTransform(pointer.x, (v) => v * 16);
   const frontDrift = useTransform(pointer.x, (v) => v * -26);
@@ -51,7 +54,7 @@ const Hero: React.FC<{ still: boolean }> = ({ still }) => {
 
   return (
     <section id="home" ref={ref} className={still ? 'hero hero-still' : 'hero'}>
-      <div className="hero-stage">
+      <motion.div className="hero-stage" style={still ? undefined : { y: sinkY }}>
         <motion.div className="hero-light" style={{ x: lightX, y: lightY }} />
         <h1 className="sr-only">Yasir Khokhar, full-stack developer</h1>
         <motion.div className="hero-name hero-back" aria-hidden="true" style={still ? undefined : { y: backY, opacity: nameFade }}>
@@ -86,7 +89,8 @@ const Hero: React.FC<{ still: boolean }> = ({ still }) => {
             <ScrubText p={p} text={statement} from={0.42} to={0.88} />
           </motion.p>
         )}
-      </div>
+        {!still && <motion.i className="reel-shade" style={{ opacity: shade }} />}
+      </motion.div>
       {still && <p className="hero-say">{statement}</p>}
     </section>
   );
@@ -132,12 +136,15 @@ const Reel3D = memo(Helix);
 const WorkReel: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
   const ref = useRef<HTMLDivElement>(null);
   const scrollYProgress = useProgress(ref, HELD);
+  useSquared(ref, scrollYProgress);
   const covered = useProgress(ref, COVERED);
   const sinkY = useTransform(covered, (v) => `${v * -16}%`);
   const shade = useTransform(covered, (v) => v * 0.6);
   const progress = useTransform(scrollYProgress, dwell);
   const room = useScrub(progress, featured.map((_, i) => i), featured.map((w) => w.room!));
   const [active, setActive] = useState(0);
+  // whose words are up; a half means none, while one board swings out over their place
+  const [said, setSaid] = useState(0);
   // once the first screen is complete, while the visitor is still reading it
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -150,8 +157,14 @@ const WorkReel: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
       window.removeEventListener('load', soon);
     };
   }, []);
+  const wide = useWide();
   const visible = useInView(ref);
-  useMotionValueEvent(progress, 'change', (v) => setActive(Math.round(v)));
+  useMotionValueEvent(progress, 'change', (v) => {
+    setActive(Math.round(v));
+    if (!wide) return setSaid(Math.round(v)); // on phones the boards pass above the words
+    const i = Math.floor(v);
+    setSaid(v - i < 0.12 ? i : v - i > 0.76 ? i + 1 : i + 0.5);
+  });
   const canvas = useRef<HTMLDivElement>(null);
   const open = useCallback((i: number) => onOpen(featured[i], frontBoard(toBox(canvas.current!), featured[i].ratio)), [onOpen]);
 
@@ -169,7 +182,7 @@ const WorkReel: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
         </div>
         <div className="reel-captions">
           {featured.map((w, i) => (
-            <Caption key={w.id} w={w} i={i} at={Math.sign(i - active) as -1 | 0 | 1} onOpen={open} />
+            <Caption key={w.id} w={w} i={i} at={Math.sign(i - said) as -1 | 0 | 1} onOpen={open} />
           ))}
         </div>
         <nav className="reel-nav" aria-label="Projects">

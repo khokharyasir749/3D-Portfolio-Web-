@@ -2,15 +2,15 @@ import React, { useEffect, useRef } from 'react';
 import { motion, useTransform } from 'framer-motion';
 import { mid, more, type OpenWork, type Work } from './content';
 import { toBox } from './helixLayout';
-import { Rising, useScrub, useWide } from './motion';
-import { ENTERING, PINNED, useProgress } from './progress';
+import { Rising, useScrub, useSquared, useWide } from './motion';
+import { COVERED, ENTERING, HELD, useProgress } from './progress';
 
 const TITLE = 'Also built';
 
-const Shot: React.FC<{ w: Work; onOpen: OpenWork; eager?: boolean }> = ({ w, onOpen, eager }) => (
+const Shot: React.FC<{ w: Work; onOpen: OpenWork; big?: boolean }> = ({ w, onOpen, big }) => (
   <button onClick={(e) => onOpen(w, toBox(e.currentTarget.querySelector('img')!))}>
     <span className="shot-frame" data-cursor="Open">
-      <img src={eager ? w.image : mid(w.image)} alt="" loading="lazy" decoding="async" style={{ aspectRatio: w.ratio }} />
+      <img src={mid(w.image)} srcSet={big ? `${mid(w.image)} 960w, ${w.image} 1900w` : undefined} sizes={big ? 'min(50vw, 90svh)' : undefined} alt="" loading="lazy" decoding="async" style={{ aspectRatio: w.ratio }} />
     </span>
     <strong>{w.name}</strong>
     <span className="shot-line">{w.line}</span>
@@ -21,7 +21,11 @@ const Shot: React.FC<{ w: Work; onOpen: OpenWork; eager?: boolean }> = ({ w, onO
 const Wall: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
   const ref = useRef<HTMLElement>(null);
   const track = useRef<HTMLUListElement>(null);
-  const p = useProgress(ref, PINNED);
+  const p = useProgress(ref, HELD);
+  useSquared(ref, p);
+  const covered = useProgress(ref, COVERED);
+  const sinkY = useTransform(covered, (v) => `${v * -16}%`);
+  const shade = useTransform(covered, (v) => v * 0.6);
   const arrive = useProgress(ref, (t, _, vh) => [t - vh, t]);
   const titleIn = useProgress(ref, (t, _, vh) => [t - vh, t - vh * 0.2]);
   const run = useRef({ length: 0, middles: [] as number[] });
@@ -72,13 +76,13 @@ const Wall: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
     const { length, middles } = run.current;
     const at = Math.min(1, Math.max(0, (middles[i + 1] - window.innerWidth / 2) / length));
     window.dispatchEvent(
-      new CustomEvent('v3:scroll', { detail: el.getBoundingClientRect().top + window.scrollY + at * (el.offsetHeight - window.innerHeight) }),
+      new CustomEvent('v3:scroll', { detail: el.getBoundingClientRect().top + window.scrollY + at * (el.offsetHeight - window.innerHeight * 2) }),
     );
   };
 
   return (
     <section ref={ref} className="index index-wall mist">
-      <div className="wall-stage">
+      <motion.div className="wall-stage" style={{ y: sinkY }}>
         <ul ref={track} className="wall">
           <li className="wall-title">
             <h2>
@@ -87,11 +91,12 @@ const Wall: React.FC<{ onOpen: OpenWork }> = ({ onOpen }) => {
           </li>
           {more.map((w, i) => (
             <li key={w.id} className="shot" onFocus={(e) => reach(e, i)}>
-              <Shot w={w} onOpen={onOpen} eager />
+              <Shot w={w} onOpen={onOpen} big />
             </li>
           ))}
         </ul>
-      </div>
+        <motion.i className="reel-shade" style={{ opacity: shade }} />
+      </motion.div>
     </section>
   );
 };

@@ -3,7 +3,7 @@ import { motion, useMotionValue, useMotionValueEvent, useSpring, useTransform, t
 import { Btn } from './Btn';
 import { all, services, type OpenWork } from './content';
 import { toBox } from './helixLayout';
-import { Rising, useLean, useScrub } from './motion';
+import { Rising, useLean, useScrub, useSquared } from './motion';
 import { ENTERING, useProgress } from './progress';
 
 type Live = MotionValue<number>;
@@ -210,12 +210,14 @@ export const Services: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still
   const cards = useRef<HTMLDivElement>(null);
   const pile = useRef<HTMLDivElement>(null);
   const stack = useProgress(cards, ENTERING);
+  const section = useRef<HTMLElement>(null);
+  useSquared(section, stack);
   const titleIn = useProgress(pile, (t, _, vh) => [t - vh * 0.72, t - vh * 0.04]);
   // the headline waits in place, then sinks back as the first card comes over it
   const sink = useScrub(stack, [0, 0.16], [1, 0.8]);
   const fade = useScrub(stack, [0.05, 0.16], [1, 0]);
   return (
-    <section id="services" className="services mist">
+    <section ref={section} id="services" className="services mist">
       <div ref={pile} className="services-pile">
         <div className="services-head">
           <motion.h2 className="services-title" style={still ? undefined : { scale: sink, opacity: fade }}>

@@ -34,11 +34,18 @@ export const Nav: React.FC = () => {
   });
 
   useEffect(() => {
+    // sections overlap while one slides over another: the later one is on top
+    const ids = ['home', ...navLinks.map((l) => l[1]), 'contact'];
+    const inView = new Set<string>();
     const seen = new IntersectionObserver(
-      (es) => es.forEach((e) => e.isIntersecting && setHere(e.target.id)),
+      (es) => {
+        es.forEach((e) => (e.isIntersecting ? inView.add(e.target.id) : inView.delete(e.target.id)));
+        const top = ids.filter((id) => inView.has(id)).pop();
+        if (top) setHere(top);
+      },
       { rootMargin: '-50% 0px -50% 0px' },
     );
-    ['home', ...navLinks.map((l) => l[1]), 'contact'].forEach((id) => {
+    ids.forEach((id) => {
       const el = document.getElementById(id);
       if (el) seen.observe(el);
     });

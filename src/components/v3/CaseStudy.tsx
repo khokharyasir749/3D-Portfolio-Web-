@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion, useScroll, type Variants } from 'framer-motion';
 import { Btn } from './Btn';
-import type { OpenWork, Work } from './content';
+import { mid, type OpenWork, type Work } from './content';
 import { toBox, type Box } from './helixLayout';
 import { useScrub } from './motion';
 
@@ -170,7 +170,7 @@ const Sheet: React.FC<{ opened: Opened; next: Work | null; onOpen: OpenWork; onC
           )}
         </motion.div>
         <motion.div className="case-cover" style={still ? undefined : { y: coverY, scale: coverScale }}>
-          <img ref={cover} src={work.image} alt={`${work.name} screens`} style={{ aspectRatio: work.ratio }} />
+          <img ref={cover} src={work.image} alt={`${work.name} screens`} style={{ aspectRatio: work.ratio, background: `url(${mid(work.image)}) 0 0 / cover` }} />
         </motion.div>
       </header>
       <div className="case-body">

@@ -33,6 +33,15 @@ export const useWide = () =>
     () => window.matchMedia(WIDE).matches,
   );
 
+/**
+ * A section that slides over the last one has round top corners. Once they are above the window the rounding is
+ * switched off: a rounded clip over moving layers costs every frame, seen or not.
+ */
+export const useSquared = (ref: React.RefObject<HTMLElement>, p: MotionValue<number>) =>
+  useMotionValueEvent(p, 'change', (v) => {
+    ref.current?.toggleAttribute('data-squared', v > 0.03);
+  });
+
 /** Pointer position across the window, -1 to 1 on both axes, eased. */
 export const usePointer = (still: boolean) => {
   const x = useMotionValue(0);
