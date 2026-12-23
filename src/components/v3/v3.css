@@ -402,20 +402,24 @@ html.v3-page:not(.go) .v3 :is(.hero-name .letter > span, .hero-person img, .hero
 }
 .v3 .card-text > div { will-change: transform; }
 .v3 .card-shade { position: absolute; inset: 0; border-radius: inherit; background: #0a1024; pointer-events: none; }
+.v3 .card[data-under] { background: color-mix(in srgb, var(--card), #0a1024); }
+.v3 .card[data-under] > * { opacity: 0 !important; }
 .v3 .card-text { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: clamp(18px, 2.7vw, 46px); min-width: 0; }
 .v3 .card h3 { font-size: clamp(2.3rem, 4.9vw, 5.4rem); font-weight: 800; letter-spacing: -0.05em; line-height: 0.92; }
 .v3 .card-text p { margin-top: clamp(12px, 1.6vw, 24px); font-size: clamp(1.05rem, 1.35vw, 1.35rem); line-height: 1.4; max-width: 22em; }
 .v3 .card-text ul { margin-bottom: clamp(18px, 2vw, 32px); }
 .v3 .card-text li { padding: clamp(9px, 1.5svh, 16px) 0; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); font-size: clamp(1.05rem, 1.3vw, 1.3rem); font-weight: 600; transition: padding-left 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
 .v3 .card-text li:hover { padding-left: 14px; }
-.v3 .card-pic { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 20px; }
-.v3 .card-design { background: #fff; }
+.v3 .card-pic { --r: 20px; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+/* round corners painted over the picture in the card's colour: a rounded clip around moving 3D layers drops frames */
+.v3 .card-pic::after { content: ''; position: absolute; inset: 0; border-radius: var(--r); box-shadow: 0 0 0 var(--r) var(--card); pointer-events: none; will-change: transform; }
+.v3 .card-design { --card: #fff; background: var(--card); }
 .v3 .card-design .card-pic { background: linear-gradient(160deg, #a9bbde, #5b72a3); }
-.v3 .card-web { background: var(--slate); color: #fff; }
+.v3 .card-web { --card: var(--slate); background: var(--card); color: #fff; }
 .v3 .card-web .card-pic { background: radial-gradient(ellipse at 60% 40%, #5f7ab4, #35487a 70%); }
-.v3 .card-motion { background: var(--ink); color: #fff; }
+.v3 .card-motion { --card: var(--ink); background: var(--card); color: #fff; }
 .v3 .card-motion .card-pic { background: radial-gradient(ellipse at 50% 55%, #26355f, #131c3a 70%); }
-.v3 .card-mobile { background: #9fb3da; }
+.v3 .card-mobile { --card: #9fb3da; background: var(--card); }
 .v3 .card-mobile .card-pic { background: linear-gradient(200deg, #e9effa, #b9c9e8); }
 .v3 .pic-draft { position: absolute; inset: 9% 7%; overflow: hidden; border-radius: 14px; cursor: ew-resize; }
 .v3 .pic-draft img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
@@ -595,7 +599,7 @@ html.v3-page:not(.go) .v3 :is(.hero-name .letter > span, .hero-person img, .hero
   .v3 .card-text { gap: 16px; padding: 16px 12px 18px; }
   .v3 .card-text ul { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 14px; }
   .v3 .card-text li { padding: 0; border: 0; font-size: 1rem; }
-  .v3 .card-pic { border-radius: 18px; }
+  .v3 .card-pic { --r: 18px; }
   .v3 .pic-layers div { width: 76%; }
   .v3 .phone { height: auto; width: min(38%, 26svh); border-radius: 26px; padding: 5px; }
   .v3 .phone img { border-radius: 21px; }

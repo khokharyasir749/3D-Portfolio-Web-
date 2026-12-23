@@ -154,6 +154,11 @@ const Card: React.FC<{ s: (typeof services)[number]; i: number; stack: Live; sti
   // a picture is only kept on the graphics card while some of it can be seen
   const visibility = useTransform([since, depth], ([v, d]: number[]) => (v < -0.6 || d >= 1 ? 'hidden' : 'visible'));
   const shade = useTransform(depth, (d) => unit(d) * 0.5);
+  // under a landed card only a strip shows: the dimming becomes plain colour and nothing else is drawn
+  const card = useRef<HTMLElement>(null);
+  useMotionValueEvent(depth, 'change', (d) => {
+    if (!still) card.current?.toggleAttribute('data-under', d >= 1);
+  });
   const textY = useTransform(arrive, (a) => (1 - unit((a - 0.3) / 0.7)) * 90);
   const listY = useTransform(arrive, (a) => (1 - unit((a - 0.3) / 0.7)) * 150);
   const h = useSpring(0, { stiffness: 120, damping: 18 });
@@ -164,6 +169,7 @@ const Card: React.FC<{ s: (typeof services)[number]; i: number; stack: Live; sti
   return (
     <div className="card-slot">
       <motion.article
+        ref={card}
         className={`card card-${s.id}`}
         style={still ? undefined : { scale, rotateX, y, transformPerspective: 1500 }}
         onPointerEnter={(e) => {
