@@ -1,25 +1,14 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useTransform, type MotionValue } from 'framer-motion';
 import { Btn } from './Btn';
 import { facts, links } from './content';
-import { usePointer, useScrub } from './motion';
+import { usePointer, useScrub, useWide } from './motion';
 import { PINNED, useProgress } from './progress';
 
 const LEAD =
   'I am a full-stack developer. Most of what I build is for shops and businesses: catalogues, tills, stockrooms and the tools their staff use all day.';
 const BIO =
   'I also make 3D and scroll-driven sites like this one, and mobile apps in React Native and Kotlin.';
-
-const WIDE = '(min-width: 861px) and (min-height: 600px)';
-const useWide = () =>
-  useSyncExternalStore(
-    (done) => {
-      const m = window.matchMedia(WIDE);
-      m.addEventListener('change', done);
-      return () => m.removeEventListener('change', done);
-    },
-    () => window.matchMedia(WIDE).matches,
-  );
 
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' });
 const LahoreTime = () => {

@@ -350,36 +350,32 @@ html.v3-page:not(.go) .v3 :is(.hero-name .letter > span, .hero-person img, .hero
 .v3 .work-list strong { font-size: 1.7rem; line-height: 1.1; }
 .v3 .work-list span { color: var(--soft); }
 
-/* Other projects */
-.v3 .index { padding: clamp(80px, 10vw, 160px) 0 clamp(60px, 8vw, 120px); overflow: clip; }
+/* Other projects: a curved wall of whole screens, or a stack on phones */
 /* slides over the last project, which stays pinned for one more screen */
-.v3 .work:has(.reel) + .index { position: relative; z-index: 1; margin-top: -100svh; min-height: 100svh; border-radius: 40px 40px 0 0; }
-.v3 .index h2 { padding: 0 var(--gutter); margin-bottom: clamp(32px, 4vw, 60px); }
-.v3 .index ul { display: flex; gap: 8px; height: min(74svh, 720px); padding: 0 var(--gutter); }
-.v3 .index li { flex: 1 1 0; min-width: 0; contain: layout; transition: flex-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
-.v3 .index li[data-open='true'] { flex-grow: 9; }
-.v3 .index button { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 4px; background: var(--ink); color: #fff; text-align: left; }
-.v3 .index img {
-  /* always as wide as an open panel, so opening one uncovers the picture instead of redrawing it */
-  position: absolute; inset: 0 auto 0 0; width: 54vw; max-width: none; height: 100%;
-  object-fit: cover; object-position: 0 0;
-  opacity: 0.24; will-change: transform, opacity;
-  transform: scale(1.12);
-  transition: opacity 0.6s, transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+.v3 .work:has(.reel) + .index { position: relative; z-index: 1; margin-top: -100svh; min-height: 100svh; border-radius: 40px 40px 0 0; overflow: clip; }
+.v3 .index-wall { height: 480svh; }
+.v3 .wall-stage { position: sticky; top: 0; height: 100svh; overflow: clip; perspective: 1500px; display: flex; align-items: center; }
+.v3 .wall { --h: min(52svh, 28vw); position: relative; flex: none; display: flex; gap: 5vw; width: max-content; padding: 0 13vw 0 var(--gutter); transform-style: preserve-3d; will-change: transform; }
+/* half of a turned picture lies behind the row's own plane, which must not catch its clicks */
+.v3 .wall { pointer-events: none; }
+.v3 .wall button { pointer-events: auto; }
+.v3 .wall > li { flex: none; will-change: transform; }
+.v3 .wall-title { width: 40vw; height: var(--h); display: flex; align-items: center; }
+.v3 .wall-title h2 { font-size: clamp(3.2rem, 10.4vw, 11rem); font-weight: 800; letter-spacing: -0.055em; line-height: 0.92; }
+.v3 .shot button { display: block; width: 100%; text-align: left; }
+.v3 .shot-frame { display: block; overflow: hidden; border-radius: 16px; background: var(--ink); box-shadow: 0 26px 50px rgb(15 23 48 / 0.26); transition: scale 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.v3 .shot img { display: block; width: 100%; object-fit: cover; }
+.v3 .wall .shot { width: min-content; }
+.v3 .wall .shot img { height: var(--h); width: auto; max-width: none; }
+.v3 .shot strong { display: block; margin-top: clamp(20px, 3.4svh, 36px); font-size: clamp(1.8rem, 3vw, 3.6rem); font-weight: 800; font-stretch: 112%; letter-spacing: -0.035em; line-height: 1; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.v3 .shot-line { display: block; margin-top: 10px; font-size: clamp(1.05rem, 1.35vw, 1.35rem); line-height: 1.4; color: #3d4a6b; }
+@media (hover: hover) {
+  .v3 .shot button:hover .shot-frame { scale: 1.035; }
+  .v3 .shot button:hover strong { transform: translateX(12px); }
 }
-.v3 .index li[data-open='true'] img { opacity: 1; transform: scale(1.06) translate(calc(var(--px, 0) * -1.6%), calc(var(--py, 0) * -2%)); }
-.v3 .index button::after { content: ''; position: absolute; inset: 35% 0 0; background: linear-gradient(0deg, rgb(15 23 48 / 0.96) 12%, transparent); }
-.v3 .panel-tab {
-  position: absolute; z-index: 1; left: 50%; bottom: 24px;
-  writing-mode: vertical-rl; rotate: 180deg; translate: -50% 0;
-  font-size: 1.35rem; font-weight: 700; white-space: nowrap;
-  transition: opacity 0.25s;
-}
-.v3 .index li[data-open='true'] .panel-tab { opacity: 0; }
-.v3 .panel-text { position: absolute; z-index: 1; left: 32px; bottom: 28px; width: min(52vw, 40rem); opacity: 0; transform: translateY(26px); transition: opacity 0.2s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
-.v3 .index li[data-open='true'] .panel-text { opacity: 1; transform: none; transition-delay: 0.22s; }
-.v3 .panel-text strong { display: block; font-size: clamp(2rem, 4.4vw, 4rem); font-weight: 800; font-stretch: 112%; letter-spacing: -0.035em; line-height: 1; margin-bottom: 10px; }
-.v3 .panel-text > span { font-size: 1.1rem; color: #e4eaf6; }
+.v3 .index-stack { padding: clamp(80px, 10vw, 160px) var(--gutter) clamp(60px, 8vw, 120px); }
+.v3 .index-stack h2 { font-size: clamp(3.2rem, 10.4vw, 11rem); font-weight: 800; letter-spacing: -0.055em; line-height: 0.95; margin-bottom: 40px; }
+.v3 .index-stack ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 48px 32px; }
 
 /* Services */
 .v3 .services-pile { position: relative; }
@@ -592,11 +588,6 @@ html.v3-page:not(.go) .v3 :is(.hero-name .letter > span, .hero-person img, .hero
   .v3 .pic-layers div { width: 76%; }
   .v3 .phone { height: auto; width: min(38%, 26svh); border-radius: 26px; padding: 5px; }
   .v3 .phone img { border-radius: 21px; }
-  .v3 .index ul { flex-direction: column; height: auto; }
-  .v3 .index li { flex: none; height: 300px; }
-  .v3 .index img, .v3 .index li[data-open='true'] img { width: 100%; opacity: 1; transform: none; }
-  .v3 .panel-tab { display: none; }
-  .v3 .panel-text { opacity: 1; transform: none; left: 20px; right: 20px; bottom: 18px; width: auto; }
 }
 
 /* too short to pin the whole section: let it scroll, tools are tapped instead */

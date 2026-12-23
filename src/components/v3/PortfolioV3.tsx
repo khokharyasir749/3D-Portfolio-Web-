@@ -3,12 +3,10 @@ import Lenis from 'lenis';
 import {
   motion,
   useInView,
-  useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useTransform,
   type MotionStyle,
-  type MotionValue,
 } from 'framer-motion';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { About } from './About';
@@ -18,12 +16,13 @@ import { Contact } from './Contact';
 import { Desk } from './Desk';
 import { Tools } from './Tools';
 import { frontBoard, toBox } from './helixLayout';
+import { Gallery } from './Gallery';
 import { Journey } from './Journey';
 import Helix from './Helix';
 import { Nav } from './Nav';
 import { Services } from './Services';
-import { all, featured, mid, more, statement, type OpenWork, type Work } from './content';
-import { CursorLabel, Cut, LiveLetters, Rising, ScrubText, useMagnets, usePointer, useScrub } from './motion';
+import { all, featured, mid, statement, type OpenWork, type Work } from './content';
+import { CursorLabel, Cut, LiveLetters, ScrubText, useMagnets, usePointer, useScrub } from './motion';
 import { COVERED, HELD, PINNED, useProgress } from './progress';
 import './v3.css';
 
@@ -199,67 +198,6 @@ const WorkSection: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, on
   </section>
 );
 
-/* ---------- Other projects: panels that open towards the pointer ---------- */
-
-const Panel: React.FC<{
-  w: Work;
-  i: number;
-  p: MotionValue<number>;
-  open: boolean;
-  onEnter: () => void;
-  onOpen: OpenWork;
-}> = ({ w, i, p, open, onEnter, onOpen }) => {
-  const y = useScrub(p, [0, 1], [70 + ((i * 5) % 7) * 34, 0]);
-  // the picture slides under the pointer; the stylesheet's transition does the easing
-  const look = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== 'mouse') return;
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(2));
-    e.currentTarget.style.setProperty('--py', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(2));
-  };
-  return (
-    <motion.li data-open={open} style={{ y }}>
-      <button onClick={(e) => onOpen(w, toBox(e.currentTarget))} onPointerEnter={(e) => e.pointerType === 'mouse' && onEnter()} onPointerMove={look} onFocus={onEnter} data-cursor="Open">
-        <img src={mid(w.image)} alt="" loading="lazy" decoding="async" />
-        <span className="panel-tab" aria-hidden="true">
-          {w.name}
-        </span>
-        <span className="panel-text">
-          <strong>{w.name}</strong>
-          <span>{w.line}</span>
-        </span>
-      </button>
-    </motion.li>
-  );
-};
-
-const Index: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, onOpen }) => {
-  const ref = useRef<HTMLUListElement>(null);
-  const [open, setOpen] = useState(0);
-  const scrollYProgress = useProgress(ref, (t, _, vh) => [t - vh, t - vh * 0.25]);
-  const rest = useMotionValue(1);
-  const title = useRef<HTMLHeadingElement>(null);
-  const titleIn = useProgress(title, (t, _, vh) => [t - vh * 0.98, t - vh * 0.5]);
-  return (
-    <section className="index mist">
-      <h2 ref={title}>{still ? 'Also built' : <Rising p={titleIn} text="Also built" />}</h2>
-      <ul ref={ref}>
-        {more.map((w, i) => (
-          <Panel
-            key={w.id}
-            w={w}
-            i={i}
-            p={still ? rest : scrollYProgress}
-            open={i === open}
-            onEnter={() => setOpen(i)}
-            onOpen={onOpen}
-          />
-        ))}
-      </ul>
-    </section>
-  );
-};
-
 /* ---------- Page ---------- */
 
 export const PortfolioV3: React.FC = () => {
@@ -326,7 +264,7 @@ export const PortfolioV3: React.FC = () => {
       <main>
         <Hero still={still} />
         <WorkSection still={still} onOpen={open} />
-        <Index still={still} onOpen={open} />
+        <Gallery still={still} onOpen={open} />
         <Services still={still} onOpen={open} />
         <Tools still={still} onOpen={open} />
         <Journey still={still} />

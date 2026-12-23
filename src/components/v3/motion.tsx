@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   motion,
   transform,
@@ -20,6 +20,18 @@ export const useScrub = <T extends string | number>(p: MotionValue<number>, inpu
 };
 
 export const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+const WIDE = '(min-width: 861px) and (min-height: 600px)';
+/** Room enough for the pinned, side-by-side layouts. */
+export const useWide = () =>
+  useSyncExternalStore(
+    (done) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener('change', done);
+      return () => m.removeEventListener('change', done);
+    },
+    () => window.matchMedia(WIDE).matches,
+  );
 
 /** Pointer position across the window, -1 to 1 on both axes, eased. */
 export const usePointer = (still: boolean) => {

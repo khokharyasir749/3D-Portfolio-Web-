@@ -225,9 +225,9 @@ export const more: Work[] = [
     about: 'A general online store with search, filters by category, price and rating, and a checkout that validates as you type.',
     points: ['Filters by category, price and rating', 'Quick view with image gallery', 'Sliding cart with live subtotal'],
     stack: ['React', 'Node.js', 'Express', 'MongoDB'],
-    image: '/work/shopsphere-1.webp',
-    ratio: 1918 / 877,
-    shots: ['/work/shopsphere-2.webp', '/work/shopsphere-3.webp'],
+    image: '/work/shopsphere-2.webp',
+    ratio: 1600 / 731,
+    shots: ['/work/shopsphere-1.webp', '/work/shopsphere-3.webp'],
     repo: gh('Shopsphere'),
   },
   {
