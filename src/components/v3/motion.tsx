@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   motion,
   transform,
   useMotionValue,
+  useMotionValueEvent,
   useSpring,
   useTransform,
   type MotionValue,
@@ -18,7 +19,7 @@ export const useScrub = <T extends string | number>(p: MotionValue<number>, inpu
   return useTransform(p, (v: number) => map(v)) as MotionValue<any> as MotionValue<T extends number ? number : string>;
 };
 
-const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+export const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /** Pointer position across the window, -1 to 1 on both axes, eased. */
 export const usePointer = (still: boolean) => {
@@ -128,6 +129,110 @@ export const LiveLetters: React.FC<{ text: string; spread?: MotionValue<number> 
       ))}
     </span>
   );
+};
+
+/** Text cut into letters that the stylesheet rolls in and out one by one. */
+export const Cut: React.FC<{ text: string }> = ({ text }) => {
+  let i = 0;
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {text.split(' ').map((w, k) => (
+          <React.Fragment key={k}>
+            {k > 0 && ' '}
+            <span className="mask">
+              {[...w].map((c, n) => (
+                <span key={n} style={{ '--i': i++ } as React.CSSProperties}>
+                  {c}
+                </span>
+              ))}
+            </span>
+          </React.Fragment>
+        ))}
+      </span>
+    </>
+  );
+};
+
+/**
+ * A headline whose letters climb out of their line one after another once the scroll reaches it, and sink back if it leaves.
+ * The scroll only throws the switch: the movement itself is a transition, so it never waits for the main thread.
+ */
+export const Rising: React.FC<{ p: MotionValue<number>; text: string }> = ({ p, text }) => {
+  const [on, setOn] = useState(false);
+  const check = (v: number) => setOn((was) => (was ? v > 0.02 : v > 0.3));
+  useMotionValueEvent(p, 'change', check);
+  useEffect(() => check(p.get()), [p]);
+  return (
+    <span className="rising" data-on={on}>
+      <Cut text={text} />
+    </span>
+  );
+};
+
+/** Pointer position over one element, -1 to 1 from its middle, eased; back to the middle when it leaves. */
+export const useLean = (still: boolean) => {
+  const spring = { stiffness: 110, damping: 17, mass: 0.7 };
+  const x = useSpring(0, spring);
+  const y = useSpring(0, spring);
+  const box = useRef<DOMRect | null>(null);
+  const on = {
+    onPointerEnter: (e: React.PointerEvent) => {
+      box.current = e.currentTarget.getBoundingClientRect();
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (still || e.pointerType !== 'mouse') return;
+      const r = (box.current ??= e.currentTarget.getBoundingClientRect());
+      x.set(Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)));
+      y.set(Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1)));
+    },
+    onPointerLeave: () => {
+      box.current = null;
+      x.set(0);
+      y.set(0);
+    },
+  };
+  return { x, y, on };
+};
+
+/** Buttons lean towards the pointer, and their new colour spreads from where it came in. One set of listeners for all. */
+export const useMagnets = (still: boolean) => {
+  useEffect(() => {
+    if (!finePointer()) return;
+    let el: HTMLElement | null = null;
+    let r = { left: 0, top: 0, width: 1, height: 1 };
+    const spot = (e: PointerEvent) => {
+      el!.style.setProperty('--x', `${e.clientX - r.left}px`);
+      el!.style.setProperty('--y', `${e.clientY - r.top}px`);
+    };
+    const over = (e: PointerEvent) => {
+      const hit = (e.target as Element).closest?.<HTMLElement>('.btn') ?? null;
+      if (hit === el) return;
+      if (el) {
+        spot(e); // the colour drains towards the side the pointer left by
+        el.style.translate = '';
+      }
+      el = hit;
+      if (el) {
+        r = el.getBoundingClientRect();
+        spot(e);
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (!el || still) return;
+      const x = (e.clientX - r.left - r.width / 2) * 0.16;
+      const y = (e.clientY - r.top - r.height / 2) * 0.3;
+      el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+    };
+    window.addEventListener('pointerover', over, { passive: true });
+    window.addEventListener('pointermove', move, { passive: true });
+    return () => {
+      window.removeEventListener('pointerover', over);
+      window.removeEventListener('pointermove', move);
+      if (el) el.style.translate = '';
+    };
+  }, [still]);
 };
 
 /** A small label that trails the pointer over anything with data-cursor. */

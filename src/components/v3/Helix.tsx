@@ -88,6 +88,7 @@ const Helix: React.FC<Props> = ({ progress, active, onOpen }) => {
     let layout = helixLayout(1);
     let aspect = 1;
     let [px, py, rx, ry, lean, last, time, raf, before] = [0, 0, 0, 0, 0, progress.get(), 0, 0, 0];
+    let shown = last; // where the helix is; it glides after the scroll, so uneven wheel steps never reach the boards
     let tilt = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     const tan = Math.tan((FOV * Math.PI) / 360);
 
@@ -140,7 +141,11 @@ const Helix: React.FC<Props> = ({ progress, active, onOpen }) => {
       const dt = Math.min(0.05, before ? (now - before) / 1000 : 0.016);
       before = now;
       time += dt;
-      const p = progress.get();
+      const goal = progress.get();
+      // far away (a jump, or coming back into view) there is nothing to glide from
+      shown = Math.abs(goal - shown) > 2.5 ? goal : damp(shown, goal, 8, dt);
+      if (Math.abs(goal - shown) < 0.0004) shown = goal;
+      const p = shown;
       const front = Math.round(p);
       if (hovered >= 0 && hovered !== front) setHover(-1);
       const speed = (p - last) / dt;
@@ -161,7 +166,7 @@ const Helix: React.FC<Props> = ({ progress, active, onOpen }) => {
       gl.uniform1f(at('uTime'), time);
       gl.uniform1f(at('uNear'), layout.distance + 0.5);
       gl.uniform1f(at('uFar'), layout.distance + RADIUS * 1.7);
-      let busy = Math.abs(lean) > 0.0005 || Math.abs(rx + py * 0.04) + Math.abs(ry - px * 0.06) > 0.0004;
+      let busy = shown !== goal || Math.abs(lean) > 0.0005 || Math.abs(rx + py * 0.04) + Math.abs(ry - px * 0.06) > 0.0004;
       featured
         .map((_, i) => i)
         .filter((i) => maps[i] && Math.abs(i - p) < 3)
@@ -209,7 +214,7 @@ const Helix: React.FC<Props> = ({ progress, active, onOpen }) => {
       const q = b * b - a * c;
       if (q < 0) return null;
       const t = (-b - Math.sqrt(q)) / a;
-      const p = progress.get();
+      const p = shown;
       const i = Math.round(p);
       const u = ((Math.atan2(o[0] + t * d[0], o[2] + t * d[2]) - (i - p) * STEP) * RADIUS) / WIDTH + 0.5;
       const v = ((o[1] + t * d[1] - (p - i) * DROP) * featured[i].ratio) / WIDTH + 0.5;
@@ -220,13 +225,13 @@ const Helix: React.FC<Props> = ({ progress, active, onOpen }) => {
       px = ((e.clientX - r.left) / r.width) * 2 - 1;
       py = 1 - ((e.clientY - r.top) / r.height) * 2;
       const on = hit(e);
-      const i = Math.round(progress.get());
+      const i = Math.round(shown);
       if (on) point[i] = point[i].map((v, k) => v + (on[k] - v) * 0.35);
       if ((on ? i : -1) !== hovered) setHover(on ? i : -1);
       wake();
     };
     const leave = () => setHover(-1);
-    const click = (e: MouseEvent) => hit(e) && open.current(Math.round(progress.get()));
+    const click = (e: MouseEvent) => hit(e) && open.current(Math.round(shown));
     const lost = (e: Event) => e.preventDefault();
 
     init();

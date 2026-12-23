@@ -4,8 +4,10 @@ import { Btn } from './Btn';
 import { all, type OpenWork } from './content';
 import { toBox } from './helixLayout';
 import { useScrub } from './motion';
-import { PINNED, useProgress } from './progress';
+import { COVERED, useProgress } from './progress';
 
+/** Screens of scroll in which the section grows to fill the window. Matches .desk-live in the CSS. */
+const GATE = 0.9;
 const PHOTO = { w: 1672, h: 941 };
 /** Corners of the third monitor's screen in photo pixels: top left, top right, bottom right, bottom left. */
 const SCREEN = [
@@ -86,7 +88,15 @@ export const Desk: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, on
   const [seen, setSeen] = useState<number[]>([]); // pictures are only fetched once asked for
   const lean = useSpring(0, { stiffness: 60, damping: 17 });
   const [g, setG] = useState(() => measure(window.innerWidth, window.innerHeight));
-  const scrollYProgress = useProgress(ref, PINNED);
+  // the section lies over the end of the journey: first it grows out of its vanishing point, then the camera pulls back
+  const gate = useProgress(ref, (t, _, vh) => [t, t + vh * GATE]);
+  const scrollYProgress = useProgress(ref, (t, h, vh) => [t + vh * GATE, t + h - vh * 2]);
+  const covered = useProgress(ref, COVERED);
+  const grow = useTransform(gate, (v) => 0.05 ** (1 - v));
+  const appear = useTransform(gate, (v) => Math.min(1, Math.max(0, (v - 0.3) / 0.2)));
+  const there = useTransform(gate, (v) => (v < 0.3 ? 'hidden' : 'visible'));
+  const lift = useTransform([gate, covered], ([a, b]: number[]) => `${(1 - a) * -4 - b * 16}%`);
+  const dusk = useTransform(covered, (v) => v * 0.6);
   const near = useInView(ref, { once: true, margin: '250% 0px' }); // the pictures wait until the visitor is close;
   const end = useMotionValue(1);
   const p = still ? end : scrollYProgress;
@@ -139,8 +149,8 @@ export const Desk: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, on
   const { work } = PICKS[pick];
 
   return (
-    <section ref={ref} className="desk" aria-labelledby="desk-title">
-      <div ref={stage} className="desk-stage">
+    <section ref={ref} className={still ? 'desk' : 'desk desk-live'} aria-labelledby="desk-title">
+      <motion.div ref={stage} className="desk-stage" style={still ? undefined : { scale: grow, y: lift, opacity: appear, visibility: there }}>
         <motion.img
           className="desk-room"
           src={near ? '/work/desk.webp' : undefined}
@@ -168,7 +178,8 @@ export const Desk: React.FC<{ still: boolean; onOpen: OpenWork }> = ({ still, on
             {`Open ${work.name}`}
           </Btn>
         </motion.div>
-      </div>
+        {!still && <motion.i className="reel-shade" style={{ opacity: dusk }} />}
+      </motion.div>
     </section>
   );
 };

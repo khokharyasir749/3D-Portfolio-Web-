@@ -8,6 +8,10 @@ export const PINNED: Span = (t, h, vh) => [t, t + h - vh];
 /** From the first pixel in view until its end reaches the bottom of the window. */
 export const ENTERING: Span = (t, h, vh) => [t - vh, t + h - vh];
 
+/** A pinned section that keeps still for one more screen while the next one slides over it: its own part, then that screen. */
+export const HELD: Span = (t, h, vh) => [t, t + h - vh * 2];
+export const COVERED: Span = (t, h, vh) => [t + h - vh * 2, t + h - vh];
+
 interface Track {
   el: HTMLElement;
   span: Span;

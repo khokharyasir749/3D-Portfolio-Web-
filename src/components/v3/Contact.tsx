@@ -57,6 +57,7 @@ const Terrain: React.FC<{ still: boolean }> = ({ still }) => {
       count = grid.length / 2;
     };
     const draw = (t: number) => {
+      if (gl.isContextLost()) return;
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(at('uTime'), (t / 1000) % 10000);
       gl.uniform2f(at('uMouse'), mx, my);
@@ -67,7 +68,7 @@ const Terrain: React.FC<{ still: boolean }> = ({ still }) => {
       raf = on && !still ? requestAnimationFrame(loop) : 0;
     };
     init();
-    const ro = new ResizeObserver(() => {
+    const size = () => {
       const dpr = Math.min(window.devicePixelRatio, 1.5);
       const [w, h] = [cv.clientWidth, cv.clientHeight];
       cv.width = w * dpr;
@@ -76,13 +77,21 @@ const Terrain: React.FC<{ still: boolean }> = ({ still }) => {
       gl.uniform2f(at('uSize'), w, h);
       gl.uniform1f(at('uDpr'), dpr);
       draw(performance.now());
-    });
+    };
+    const ro = new ResizeObserver(size);
     ro.observe(cv);
     const io = new IntersectionObserver(([x]) => {
       on = x.isIntersecting;
       if (on && !raf) raf = requestAnimationFrame(loop);
     });
     io.observe(cv);
+    const lost = (e: Event) => e.preventDefault(); // asks the browser to give the context back
+    const back = () => {
+      init();
+      size();
+    };
+    cv.addEventListener('webglcontextlost', lost);
+    cv.addEventListener('webglcontextrestored', back);
     const move = (e: PointerEvent) => {
       if (!on || e.pointerType !== 'mouse') return;
       const r = cv.getBoundingClientRect();
@@ -95,6 +104,8 @@ const Terrain: React.FC<{ still: boolean }> = ({ still }) => {
       io.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', move);
+      cv.removeEventListener('webglcontextlost', lost);
+      cv.removeEventListener('webglcontextrestored', back);
     };
   }, [still]);
   return <canvas ref={ref} className="terrain" aria-hidden="true" />;
@@ -119,6 +130,8 @@ export const Contact: React.FC<{ still: boolean }> = ({ still }) => {
   const y = useScrub(p, [0, 1], [-80, 0]);
   // a transform, not font-stretch: re-cutting the letters every frame made this section stutter
   const scaleX = useScrub(p, [0.2, 0.95], [0.72, 1]);
+  const cardY = useScrub(p, [0.3, 1], [150, 0]);
+  const cardTurn = useScrub(p, [0.3, 1], [7, 0]);
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -148,7 +161,7 @@ export const Contact: React.FC<{ still: boolean }> = ({ still }) => {
               </Btn>
           </div>
         </div>
-        <ul className="contact-card">
+        <motion.ul className="contact-card" style={still ? undefined : { y: cardY, rotate: cardTurn }}>
           <li>
             <button onClick={copy}>
               <span>Email</span>
@@ -167,7 +180,7 @@ export const Contact: React.FC<{ still: boolean }> = ({ still }) => {
               </a>
             </li>
           ))}
-        </ul>
+        </motion.ul>
       </motion.div>
       <footer>
         <p>

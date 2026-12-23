@@ -52,11 +52,18 @@
       <script>
         if (/^\/v[12]/.test(location.pathname) || location.hash.startsWith('#/v1')) document.getElementById('root').replaceChildren();
         else {
-          document.documentElement.classList.add('v3-page');
-          // on a reload, keep the page as tall as it was so the browser can return to the same place
-          const tall = sessionStorage.getItem('v3-height');
-          if (tall) document.getElementById('root').style.minHeight = tall + 'px';
-          requestAnimationFrame(() => (window.heroSince = performance.now()));
+          const page = document.documentElement;
+          page.classList.add('v3-page');
+          // a refresh always starts at the first screen; a link to a section still opens that section
+          history.scrollRestoration = 'manual';
+          if (performance.getEntriesByType('navigation')[0]?.type === 'reload' && location.hash) history.replaceState(null, '', location.pathname + location.search);
+          // the dev server brings the styles with the script, so there this markup would only flash unstyled
+          if ('%MODE%' === 'development') document.getElementById('root').replaceChildren();
+          else
+            Promise.race([document.fonts.load('800 1em Archivo'), new Promise((r) => setTimeout(r, 1500))]).finally(() => {
+              page.classList.add('go');
+              window.heroSince = performance.now();
+            });
         }
       </script>
     </div>

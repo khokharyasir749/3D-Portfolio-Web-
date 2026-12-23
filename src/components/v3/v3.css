@@ -86,8 +86,16 @@ html.v3-page {
   font-weight: 600;
   letter-spacing: -0.005em;
   white-space: nowrap;
-  transition: background-color 0.35s, color 0.35s, box-shadow 0.35s, scale 0.25s;
+  position: relative; overflow: hidden; isolation: isolate;
+  transition: color 0.35s, box-shadow 0.35s, scale 0.25s, translate 0.6s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
+/* the hover colour, spreading from --x --y where the pointer came in */
+.v3 .btn::before {
+  content: ''; position: absolute; z-index: -1; left: var(--x, 50%); top: var(--y, 50%);
+  width: 220%; aspect-ratio: 1; margin: -110% 0 0 -110%; border-radius: 50%;
+  background: #fff; transform: scale(0); transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.v3 :is(.btn-light, .btn-dark)::before { background: var(--hot); }
 .v3 .btn:active { scale: 0.96; }
 .v3 .roll { display: block; overflow: hidden; }
 .v3 .roll > span { position: relative; display: block; transition: transform 0.5s cubic-bezier(0.65, 0, 0.15, 1); }
@@ -98,9 +106,8 @@ html.v3-page {
 .v3 .btn-line { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4); }
 @media (hover: hover) {
   .v3 .btn:hover .roll > span { transform: translateY(-100%); }
-  .v3 .btn-hot:hover { background: #fff; }
-  .v3 .btn-light:hover, .v3 .btn-dark:hover { background: var(--hot); color: var(--ink); }
-  .v3 .btn-line:hover { background: #fff; color: var(--ink); }
+  .v3 .btn:hover::before { transform: none; }
+  .v3 :is(.btn-dark, .btn-line):hover { color: var(--ink); }
 }
 
 /* Living letters, magnets, pointer label */
@@ -187,10 +194,21 @@ html.v3-page {
 }
 .v3 .drift { display: block; }
 .v3 .hero-light { position: absolute; inset: -20%; background: radial-gradient(circle at 50% 46%, rgb(190 208 245 / 0.5), transparent 34%); }
-.v3 .hero-name .letter > span { animation: letter-in 1.1s calc(0.12s + var(--i) * 0.055s - var(--seen, 0s)) cubic-bezier(0.16, 1, 0.3, 1) backwards; }
-.v3 .hero-person img { animation: person-in 1.4s calc(0s - var(--seen, 0s)) cubic-bezier(0.16, 1, 0.3, 1) backwards; }
-@keyframes letter-in { from { transform: translateY(60%) scaleY(0); } }
-@keyframes person-in { from { transform: translateY(16%) scale(0.94); } }
+.v3 .hero-name .letter > span { animation: letter-in 1.35s calc(var(--from) + var(--i) * 0.085s - var(--seen, 0s)) cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.v3 .hero-person img { animation: person-in 1.9s calc(0s - var(--seen, 0s)) cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes letter-in { from { transform: translateY(85%) scaleY(0); } }
+@keyframes person-in { from { transform: translateY(46%) scale(0.86); } }
+/* Entrance: the figure rises, both names grow up letter by letter, then the words, the buttons and the bar arrive. */
+.v3 .hero-back { --from: 0.45s; }
+.v3 .hero-front { --from: 0.75s; }
+.v3 .hero-light { animation: fade-in 2s calc(0s - var(--seen, 0s)) backwards; }
+.v3 .hero-intro > * { animation: intro-in 1.1s calc(1.45s - var(--seen, 0s)) cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.v3 .hero-intro > :last-child { animation-delay: calc(1.6s - var(--seen, 0s)); }
+.v3 .nav { animation: nav-in 1.1s calc(1.75s - var(--seen, 0s)) cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+html.v3-page:not(.go) .v3 :is(.hero-name .letter > span, .hero-person img, .hero-light, .hero-intro > *, .nav) { animation-play-state: paused; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes intro-in { from { opacity: 0; transform: translateY(44px); } }
+@keyframes nav-in { from { opacity: 0; translate: 0 -96px; } }
 .v3 .hero-back { top: 15svh; font-size: min(25vw, 46svh); }
 .v3 .hero-front { bottom: 5svh; font-size: min(14.7vw, 38svh); }
 .v3 .hero-figure {
@@ -277,6 +295,18 @@ html.v3-page {
 .v3 .reel-caption[data-past='true'] { transform: translateY(-48px); }
 .v3 .reel-caption[data-on='true'] { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
 .v3 .reel-caption h3 { font-size: clamp(2.4rem, 5.2vw, 83px); line-height: 0.94; font-weight: 800; }
+/* names and headlines roll through letter by letter; the outgoing name leaves upwards */
+.v3 :is(.reel-caption, .rising) .mask > span { transform: translateY(125%); transition: transform 0.8s calc(var(--i) * 0.02s) cubic-bezier(0.16, 1, 0.3, 1); }
+.v3 .reel-caption[data-past='true'] .mask > span { transform: translateY(-125%); }
+.v3 :is(.reel-caption, .rising)[data-on='true'] .mask > span { transform: none; }
+@media (max-width: 860px) {
+  /* on phones names and headlines move as one piece: a layer per letter costs every frame there */
+  .v3 :is(.reel-caption, .rising) .mask > span, .v3 .reel-caption[data-past='true'] .mask > span { transform: none; transition: none; }
+  .v3 h2:has(.rising) { overflow: clip; }
+  .v3 .rising { display: block; transform: translateY(105%); transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+  .v3 .rising[data-on='true'] { transform: none; }
+}
+.v3 .reel-shade { position: absolute; inset: 0; z-index: 2; background: #0a1024; pointer-events: none; will-change: opacity; }
 .v3 .reel-caption p { margin: 18px 0 26px; max-width: 24em; font-size: 1.15rem; line-height: 1.42; color: #e4eaf6; }
 .v3 .reel-caption .btn { pointer-events: auto; }
 .v3 .reel-nav {
@@ -322,6 +352,8 @@ html.v3-page {
 
 /* Other projects */
 .v3 .index { padding: clamp(80px, 10vw, 160px) 0 clamp(60px, 8vw, 120px); overflow: clip; }
+/* slides over the last project, which stays pinned for one more screen */
+.v3 .work:has(.reel) + .index { position: relative; z-index: 1; margin-top: -100svh; min-height: 100svh; border-radius: 40px 40px 0 0; }
 .v3 .index h2 { padding: 0 var(--gutter); margin-bottom: clamp(32px, 4vw, 60px); }
 .v3 .index ul { display: flex; gap: 8px; height: min(74svh, 720px); padding: 0 var(--gutter); }
 .v3 .index li { flex: 1 1 0; min-width: 0; contain: layout; transition: flex-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -335,7 +367,7 @@ html.v3-page {
   transform: scale(1.12);
   transition: opacity 0.6s, transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.v3 .index li[data-open='true'] img { opacity: 1; transform: none; }
+.v3 .index li[data-open='true'] img { opacity: 1; transform: scale(1.06) translate(calc(var(--px, 0) * -1.6%), calc(var(--py, 0) * -2%)); }
 .v3 .index button::after { content: ''; position: absolute; inset: 35% 0 0; background: linear-gradient(0deg, rgb(15 23 48 / 0.96) 12%, transparent); }
 .v3 .panel-tab {
   position: absolute; z-index: 1; left: 50%; bottom: 24px;
@@ -422,7 +454,9 @@ html.v3-page {
 
 /* Journey */
 .v3 .journey { background: var(--slate); }
-.v3 .tunnel { height: 520svh; }
+.v3 .journey:has(.tunnel) { background: var(--mist); }
+.v3 .tunnel { height: 610svh; }
+.v3 .streaks { position: absolute; left: 0; top: -4%; width: 100%; height: 100%; }
 .v3 .tunnel-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; background: radial-gradient(ellipse at 50% 46%, #4a6196, var(--slate) 62%); }
 .v3 .tunnel-space { position: absolute; inset: 0; perspective: 1000px; transform-style: preserve-3d; }
 .v3 .tunnel-space > div { position: absolute; left: 50%; top: 46%; will-change: transform; }
@@ -472,7 +506,11 @@ html.v3-page {
 
 /* Desk */
 .v3 .desk { height: 360svh; background: var(--ink); }
-.v3 .desk-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.v3 .desk-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; background: var(--ink); }
+/* 90svh to grow over the end of the journey, 260svh of camera, 100svh under the next section, 100svh of its own */
+.v3 .desk-live { position: relative; z-index: 1; height: 550svh; margin-top: -190svh; background: none; pointer-events: none; }
+.v3 .desk-live .desk-stage { pointer-events: auto; will-change: transform; }
+.v3 .desk-live + .about { position: relative; z-index: 2; margin-top: -100svh; border-radius: 40px 40px 0 0; overflow: clip; }
 .v3 :is(.desk-room, .desk-screen) { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; will-change: transform; }
 .v3 .desk-screen { overflow: hidden; background: #02040f; }
 .v3 .desk-screen img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 0 0; }
@@ -503,6 +541,7 @@ html.v3-page {
 .v3 .contact-lead > p { margin: clamp(24px, 4svh, 44px) 0 22px; font-size: clamp(1.15rem, 1.5vw, 1.4rem); font-weight: 500; }
 .v3 .contact-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .v3 .contact-card {
+  will-change: transform;
   border-radius: 24px; overflow: hidden;
   background: linear-gradient(180deg, rgb(28 44 92 / 0.72), rgb(20 32 72 / 0.94));
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), inset 0 0 0 1px rgb(255 255 255 / 0.1);
@@ -633,5 +672,6 @@ html.v3-page {
   .v3 .tools { height: auto; }
   .v3 .tools-stage { position: static; }
   .v3 .nav nav a { animation: none; }
-  .v3 .hero-person img, .v3 .letter > span { animation: none !important; }
+  .v3 .btn { transition-duration: 0.01ms !important; }
+  .v3 :is(.hero-person img, .letter > span, .hero-light, .hero-intro > *, .nav) { animation: none !important; }
 }
